@@ -6,7 +6,7 @@ from datetime import datetime
 
 import pytest
 
-from mpc_definitions.observations import count_nights, split_into_tracklets
+from mpc_definitions.observations import split_into_nights, split_into_tracklets
 
 with open(os.path.join(os.path.dirname(__file__), "cases.json")) as f:
     CASES = json.load(f)
@@ -28,4 +28,4 @@ def test_case(case):
 
     assert result.tracklets == case["tracklets"]
     assert result.singletons == case["singletons"]
-    assert count_nights([times[i] for i in t] for t in result.tracklets) == case["nights"]
+    assert split_into_nights([times[i] for i in t] for t in result.tracklets) == case["nights"]

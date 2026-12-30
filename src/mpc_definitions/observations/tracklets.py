@@ -33,6 +33,10 @@ class SplitTrack(NamedTuple):
     singletons: List[int]
     """The detections that are not in any tracklet, in the same order."""
 
+    parts: List[List[int]]
+    """The tracklets and the singletons together, in the same order. A singleton is a list with
+    one detection. Use this to give each part a number."""
+
 
 def split_into_tracklets(
     times: Sequence[datetime],
@@ -46,7 +50,8 @@ def split_into_tracklets(
 
     Args:
         times: The time of each detection. A time without a time zone is taken as UTC.
-        stations: The MPC code of each station.
+        stations: The station of each detection: its MPC code, or any other text that names one
+            observing place (see "Station" in the README).
         fltrs: The ADES field `fltr` of each detection. Use None or "" for a detection that has
             no `fltr`. Leave this argument out if no detection has one.
 
@@ -73,9 +78,11 @@ def split_into_tracklets(
         for part in _divide_at_gaps(sorted(group)):
             parts.extend(_divide_long_part(part))
     parts.sort(key=lambda part: part[0][0])
+    positions = [[i for _, i in part] for part in parts]
     return SplitTrack(
-        tracklets=[[i for _, i in part] for part in parts if len(part) > 1],
-        singletons=[part[0][1] for part in parts if len(part) == 1],
+        tracklets=[part for part in positions if len(part) > 1],
+        singletons=[part[0] for part in positions if len(part) == 1],
+        parts=positions,
     )
 
 

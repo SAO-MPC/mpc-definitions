@@ -6,13 +6,17 @@ applies these definitions.
 | Module | What it has |
 |---|---|
 | `tracklets` | `split_into_tracklets`, `MAX_GAP_DAYS`, `MAX_TRACKLET_SPAN_DAYS` |
-| `nights` | `count_nights`, `MAX_NIGHT_SPAN_DAYS` |
+| `nights` | `split_into_nights`, `count_nights`, `MAX_NIGHT_SPAN_DAYS` |
 
 You can import all of these names from `mpc_definitions.observations`.
 
 ## Definitions
 
 **Detection.** One measured position of an object, at one time, from one station.
+
+**Station.** One observing place. Its name is usually its MPC code. If there is no code for one
+place, use any text that names it. For example, radar has a transmitter and a receiver, so use both
+codes together.
 
 **Tracklet.** Two or more detections, from one station over a short time, that are reported as one
 object. A tracklet normally lasts no more than 0.5 days. Detections made at the same time in
@@ -21,16 +25,17 @@ different filters (different values of the ADES field `fltr`) belong to separate
 **Singleton.** One detection that is not part of any tracklet.
 
 **Track.** All the detections that a submitter reports as one object, with one `trkSub` in one
-submission. A track can cover many nights and many stations. It is divided into tracklets and
+submission. If they give a designation (`permID`, `provID` or `artSat`), it is used in place of the
+`trkSub`. A track can cover many nights and many stations. It is divided into tracklets and
 singletons.
 
 **Linkage.** A proposal, by anyone, that some tracklets or singletons are the same object. They can
 be new, or already at the MPC (for example in the Isolated Tracklet File, ITF), or both. A track is
 the submitter's own linkage. A linkage can use only a part of a track.
 
-**Night.** A period of time. We count nights to say how well a track or a linkage is covered in
-time. A night is not another word for a tracklet: one night can have many tracklets, from many
-stations.
+**Night.** A group of tracklets that are close in time, from any stations. We count nights to say how
+well a track or a linkage is covered in time. A night is not another word for a tracklet: one night
+can have many tracklets. But a tracklet is always in one night only.
 
 ## Principles
 
@@ -51,7 +56,7 @@ station is a policy. It is not part of these definitions.
 |---|---|---|
 | `MAX_GAP_DAYS` | 0.6 | A longer gap starts a new tracklet. It also starts a new night |
 | `MAX_TRACKLET_SPAN_DAYS` | 0.5 | We divide a tracklet that is longer than this, if we can |
-| `MAX_NIGHT_SPAN_DAYS` | 1.0 | A detection later than this after the start of a night starts a new night |
+| `MAX_NIGHT_SPAN_DAYS` | 1.0 | A tracklet that starts later than this after the start of a night starts a new night |
 
 "Longer" and "later" mean strictly more than the value.
 
@@ -92,11 +97,15 @@ detections, the cuts of step 4 can move.
 
 ## How nights are counted
 
-1. Take the detections of all the tracklets, from all stations together. Leave out the singletons.
-2. Sort them by time. The first one starts the first night.
-3. A detection starts a new night if it is:
-   - more than 0.6 days after the detection before it, or
-   - more than 1 day after the first detection of the current night.
+1. Take all the tracklets, from all stations together. Leave out the singletons.
+2. Put them in the order of their first detections. The first tracklet starts the first night.
+3. A tracklet starts a new night if its first detection is:
+   - more than 0.6 days after the latest detection of all the tracklets before it, or
+   - more than 1 day after the start of the current night.
+4. If not, the tracklet is in the current night.
+
+A new night starts only where a tracklet starts, so each tracklet is in exactly one night. The last
+tracklet of a night can end more than 1 day after the start of the night.
 
 Midnight has no special meaning. The second condition is for objects that are observed without a
 long gap for several days, by a space telescope or by many stations around the world.
@@ -142,8 +151,12 @@ print(count_nights([times[i] for i in t] for t in track.tracklets))  # 2
 The numbers are positions in the input, so you can keep your own data classes. If some detections
 have a `fltr`, give the values as the third argument. A time without a time zone is taken as UTC.
 
+`track.parts` has the tracklets and the singletons together, in the order of time. Use it to give
+each part a number.
+
 `count_nights` takes the times of any tracklets. So it also works for a linkage, where the
-tracklets come from different submissions.
+tracklets come from different submissions. `split_into_nights` has the same input. It says which
+tracklets are in each night.
 
 ### Use with ADES data
 
@@ -153,12 +166,13 @@ data is in the [ADES](https://github.com/IAU-ADES/ADES-Master) format, use these
 | Input | ADES field | Notes |
 |---|---|---|
 | `times` | `obsTime` | Convert it to a Python `datetime` |
-| `stations` | `stn` | Any text that is not empty. The code does not check that the station exists |
+| `stations` | `stn` | For radar, use `trx` and `rcv` together, for example `253/257`. The code does not check that the station exists |
 | `fltrs` | `fltr` | Leave it out if there is no `fltr`. Do not use `band` |
 
-**Give the detections of one track at a time.** First group the records of the submission by
-`trkSub`, then call `split_into_tracklets` for each group. Do not group the records of different
-submissions together: the same `trkSub` in two submissions gives two tracks.
+**Give the detections of one track at a time.** First group the records of the submission by their
+designation, or by `trkSub` if they have no designation. Then call `split_into_tracklets` for each
+group. Do not group the records of different submissions together: the same `trkSub` in two
+submissions gives two tracks.
 
 The code does not use any other field, such as the position or the magnitude. It does not look for
 duplicates.

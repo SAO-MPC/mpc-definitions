@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from mpc_definitions import observations
-from mpc_definitions.observations import count_nights, split_into_tracklets
+from mpc_definitions.observations import count_nights, split_into_nights, split_into_tracklets
 
 START = datetime(2028, 1, 23)
 
@@ -28,7 +28,7 @@ def random_track(rng):
 def test_promises(seed):
     rng = random.Random(seed)
     times, stations = random_track(rng)
-    tracklets, singletons = split_into_tracklets(times, stations)
+    tracklets, singletons, parts = split_into_tracklets(times, stations)
 
     # Each detection is in one tracklet, or is a singleton.
     assert sorted([i for t in tracklets for i in t] + singletons) == list(range(len(times)))
@@ -42,6 +42,20 @@ def test_promises(seed):
         for j, time in enumerate(times):
             if j != i and stations[j] == stations[i]:
                 assert abs(time - times[i]) > timedelta(days=0.6)
+
+    # The parts are the tracklets and the singletons, in the order of time.
+    assert [part for part in parts if len(part) > 1] == tracklets
+    assert [part[0] for part in parts if len(part) == 1] == singletons
+    assert [times[part[0]] for part in parts] == sorted(times[part[0]] for part in parts)
+
+    # Each tracklet is in exactly one night, and the nights are in the order of time.
+    in_time = [[times[i] for i in tracklet] for tracklet in tracklets]
+    nights = split_into_nights(in_time)
+    assert sorted(k for night in nights for k in night) == list(range(len(tracklets)))
+    starts = [min(in_time[k][0] for k in night) for night in nights]
+    for night, start in zip(nights, starts):
+        assert all(in_time[k][0] - start <= timedelta(days=1) for k in night)
+    assert starts == sorted(starts)
 
     # The order of the input does not matter.
     order = list(range(len(times)))
@@ -68,10 +82,15 @@ def test_constants():
 
 def test_night_limits():
     """Exactly 0.6 days, and exactly 1 day, do not start a new night."""
-    assert count_nights([days(0, 0.6)]) == 1
-    assert count_nights([days(0, 0.61)]) == 2
-    assert count_nights([days(0, 0.5, 1.0)]) == 1
-    assert count_nights([days(0, 0.5, 1.01)]) == 2
+    assert count_nights([days(0, 0.25), days(0.85, 0.9)]) == 1
+    assert count_nights([days(0, 0.25), days(0.86, 0.9)]) == 2
+    assert count_nights([days(0, 0.5), days(1.0, 1.1)]) == 1
+    assert count_nights([days(0, 0.5), days(1.01, 1.1)]) == 2
+
+
+def test_nights_give_positions_in_the_input():
+    """Singletons are in no night, but they still have a position in the input."""
+    assert split_into_nights([days(2, 2.1), days(1), days(0, 0.1)]) == [[2], [0]]
 
 
 def test_singletons_add_no_night():
@@ -79,7 +98,7 @@ def test_singletons_add_no_night():
 
 
 def test_nothing():
-    assert split_into_tracklets([], []) == ([], [])
+    assert split_into_tracklets([], []) == ([], [], [])
     assert count_nights([]) == 0
 
 
