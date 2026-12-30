@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 from typing import Iterable
 
 from mpc_definitions._times import to_utc
-from mpc_definitions.tracklets import MAX_GAP_DAYS
+from mpc_definitions.observations.tracklets import MAX_GAP_DAYS
 
 MAX_NIGHT_SPAN_DAYS = 1.0
 """A detection later than this after the first detection of a night starts a new night."""

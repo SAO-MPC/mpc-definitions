@@ -5,8 +5,8 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-import mpc_definitions
-from mpc_definitions import count_nights, split_into_tracklets
+from mpc_definitions import observations
+from mpc_definitions.observations import count_nights, split_into_tracklets
 
 START = datetime(2028, 1, 23)
 
@@ -61,9 +61,9 @@ def test_promises(seed):
 
 def test_constants():
     """These values are a definition. Change them only if the MPC changes the definition."""
-    assert mpc_definitions.MAX_GAP_DAYS == 0.6
-    assert mpc_definitions.MAX_TRACKLET_SPAN_DAYS == 0.5
-    assert mpc_definitions.MAX_NIGHT_SPAN_DAYS == 1.0
+    assert observations.MAX_GAP_DAYS == 0.6
+    assert observations.MAX_TRACKLET_SPAN_DAYS == 0.5
+    assert observations.MAX_NIGHT_SPAN_DAYS == 1.0
 
 
 def test_night_limits():

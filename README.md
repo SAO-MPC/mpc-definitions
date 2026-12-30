@@ -3,158 +3,35 @@
 > **Status: version 0.1, for discussion.** The definitions can still change. No MPC system uses this
 > package yet.
 
-This package says what the Minor Planet Center (MPC) means by *tracklet*, *track*, *linkage* and
-*night*. It also has the functions that divide a track into tracklets and count nights. Other
-packages use these functions, so that they all give the same answer.
+Core definitions of the Minor Planet Center (MPC). Each one is written once, here, with the code
+that applies it. Other packages use this code, so that they all give the same answer.
 
-## Definitions
+## Contents
 
-**Detection.** One measured position of an object, at one time, from one station.
+Each folder is one topic. Its README has the definitions, the rules and examples.
 
-**Tracklet.** Two or more detections, from one station over a short time, that are reported as one
-object. A tracklet normally lasts no more than 0.5 days. Detections made at the same time in
-different filters (different values of the ADES field `fltr`) belong to separate tracklets.
+| Folder | What it defines |
+|---|---|
+| [`observations`](https://github.com/SAO-MPC/mpc-definitions/tree/main/src/mpc_definitions/observations) | Tracklet, singleton, track, linkage and night: how to divide a track into tracklets, and how to count nights |
 
-**Singleton.** One detection that is not part of any tracklet.
-
-**Track.** All the detections that a submitter reports as one object, with one `trkSub` in one
-submission. A track can cover many nights and many stations. It is divided into tracklets and
-singletons.
-
-**Linkage.** A proposal, by anyone, that some tracklets or singletons are the same object. They can
-be new, or already at the MPC (for example in the Isolated Tracklet File, ITF), or both. A track is
-the submitter's own linkage. A linkage can use only a part of a track.
-
-**Night.** A period of time. We count nights to say how well a track or a linkage is covered in
-time. A night is not another word for a tracklet: one night can have many tracklets, from many
-stations.
-
-## Principles
-
-1. **One `trkSub` in one submission means one object.** This is what the field is for. The same
-   `trkSub` in two submissions gives two tracks. A linkage can join them later.
-2. **A tracklet is accepted, replaced or deleted as a whole.** We do not use only a part of it.
-3. **A track can be accepted in part.** Some of its tracklets can be accepted, and others rejected.
-4. **The rules are the same for all stations,** on the ground and in space.
-
-The reason for 2 and 3 is trust. Submitters are usually right that the detections of a tracklet are
-one object, because the time between them is short. Links from one night to the next are more often
-wrong. Some modern surveys make very good links over many nights, but how much the MPC trusts a
-station is a policy. It is not part of these definitions.
-
-## The constants
-
-| Name | Value | Meaning |
-|---|---|---|
-| `MAX_GAP_DAYS` | 0.6 | A longer gap starts a new tracklet. It also starts a new night |
-| `MAX_TRACKLET_SPAN_DAYS` | 0.5 | We divide a tracklet that is longer than this, if we can |
-| `MAX_NIGHT_SPAN_DAYS` | 1.0 | A detection later than this after the start of a night starts a new night |
-
-"Longer" and "later" mean strictly more than the value.
-
-**Where the 0.6 days comes from.** This value comes from ground-based observing. 0.6 days is 14.4
-hours, which is longer than the night at most observatories. So if one station has two detections
-that are more than 0.6 days apart, they are almost always from different nights. A space telescope
-has no day and night, and it can observe an object for many days without a long gap. The gap rule
-alone does not divide such a track. This is why we also need the two limits on the span.
-
-## How a track is divided into tracklets
-
-1. **Separate** the detections by station, and by `fltr`. No value of `fltr` counts as one value.
-2. **Sort** each group by time.
-3. **Divide at the gaps.** A gap of more than 0.6 days starts a new part. This value comes from
-   ground-based observing (see [The constants](#the-constants)), but we use it for all stations.
-4. **Divide the long parts.** If a part is longer than 0.5 days, cut it in two:
-   - Keep at least 2 detections on each side of the cut.
-   - Never cut between two detections that have the same time.
-   - Cut at the largest gap that has its middle in the central half of the part (from 25% to 75% of
-     its length in time). If there is no possible cut there, use the largest gap where a cut is
-     possible.
-   - If two gaps are equally large, use the one nearer to the middle. If they are also equally near,
-     use the earlier one.
-5. **Repeat** step 4 for each new part, until it is 0.5 days or shorter, or no cut is possible.
-
-A part with one detection is a singleton. Each other part is a tracklet.
-
-**What this gives:**
-
-- Each detection is in exactly one tracklet, or is a singleton.
-- The same detections always give the same result. Their order in the input does not matter.
-- Step 4 never makes a singleton. Singletons come only from steps 1 and 3.
-- 0.5 days is a target, not a strict limit. For example, 3 detections over 0.8 days, with no long
-  gap, stay together. No tracklet is ever longer than 1.2 days.
-
-**Be careful with new versions of the same data.** If a track is submitted again with more or fewer
-detections, the cuts of step 4 can move.
-
-## How nights are counted
-
-1. Take the detections of all the tracklets, from all stations together. Leave out the singletons.
-2. Sort them by time. The first one starts the first night.
-3. A detection starts a new night if it is:
-   - more than 0.6 days after the detection before it, or
-   - more than 1 day after the first detection of the current night.
-
-Midnight has no special meaning. The second condition is for objects that are observed without a
-long gap for several days, by a space telescope or by many stations around the world.
-
-## Examples
-
-Here, "3 detections" on the ground means 3 detections in less than one hour.
-
-| Track | Tracklets | Singletons | Nights |
-|---|---|---|---|
-| One station, one night, 3 detections | 1 | 0 | 1 |
-| One station, four nights in a row, 3 + 1 + 3 + 3 detections | 3 | 1 | 3 |
-| Two stations, the same night, 2 detections each | 2 | 0 | 1 |
-| Discovery by one station, then another station on the next night, 3 detections each | 2 | 0 | 2 |
-| A space telescope for 3 days: 3 detections every 0.2 days | 8 | 0 | 3 |
-| Three stations around the world for 3 days: 2 detections every 8 hours | 10 | 0 | 3 |
-| One station, 4 exposures, each in 3 filters at the same time (`fltr`) | 3 | 0 | 1 |
-| One station, 1 exposure in 3 filters at the same time (`fltr`) | 0 | 3 | 0 |
-| One station, 2 detections, 0.55 days apart | 1 | 0 | 1 |
-| One station, 2 detections, 0.7 days apart | 0 | 2 | 0 |
-
-A telescope that uses one filter after another (for example g, then r, then i) reports them in the
-ADES field `band`, not in `fltr`. These detections can be in the same tracklet.
-
-## How to use it
+Import from the folder of the topic:
 
 ```python
-from datetime import datetime
-
-from mpc_definitions import count_nights, split_into_tracklets
-
-times = [datetime(2028, 1, 23, 7, m) for m in (0, 20, 40)]  # UTC
-times += [datetime(2028, 1, 24, 7, m) for m in (0, 20)]
-times += [datetime(2028, 1, 25, 7, 0)]
-stations = ["G96"] * 6
-
-track = split_into_tracklets(times, stations)
-print(track.tracklets)  # [[0, 1, 2], [3, 4]]
-print(track.singletons)  # [5]
-print(count_nights([times[i] for i in t] for t in track.tracklets))  # 2
+from mpc_definitions.observations import count_nights, split_into_tracklets
 ```
 
-The numbers are positions in the input, so you can keep your own data classes. If some detections
-have a `fltr`, give the values as the third argument. A time without a time zone is taken as UTC.
+## What belongs here
 
-`count_nights` takes the times of any tracklets. So it also works for a linkage, where the
-tracklets come from different submissions.
+- **Definitions that more than one package needs:** what a term means, its constants, and the code
+  that applies it.
+- **Not decisions,** such as whether a track is worth an orbit fit. These belong in the packages
+  that make them.
+- **No access to databases, files or the network.**
+- **Only the Python standard library.** Every package that uses this one would also get its
+  dependencies.
 
-The package needs only the Python standard library. For code in other languages,
-[`tests/cases.json`](tests/cases.json) has test cases with the correct answers. It includes all the
-examples above.
-
-## What is not in the package
-
-- **Is a track worth an orbit fit, or worth keeping in the ITF?** See `association-validation`.
-- **Do the detections really belong to one object?** This package looks only at times, stations and
-  filters.
-- **How are tracklets named?** The format of a `trkID` belongs to the MPC's own systems.
-- **Which stations does the MPC trust to link detections over many nights?** This is a policy.
-- **Is a detection a duplicate of another one?** See
-  [Near-Duplicate Filtering](https://docs.minorplanetcenter.net/mpc-ops-docs/observations/near-duplicates/).
+To add a definition, put it in the folder of its topic: the text in the README, and the code next
+to it. Make a new folder only when there is something to put in it.
 
 ## How to propose a change
 

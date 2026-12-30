@@ -6,7 +6,7 @@ from datetime import datetime
 
 import pytest
 
-from mpc_definitions import count_nights, split_into_tracklets
+from mpc_definitions.observations import count_nights, split_into_tracklets
 
 with open(os.path.join(os.path.dirname(__file__), "cases.json")) as f:
     CASES = json.load(f)
