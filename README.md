@@ -20,6 +20,9 @@ Import from the folder of the topic:
 from mpc_definitions.observations import count_nights, split_into_tracklets
 ```
 
+The [demo notebook](https://github.com/SAO-MPC/mpc-definitions/blob/main/demo/observations.ipynb)
+shows how to use the code, with plots.
+
 ## What belongs here
 
 - **Definitions that more than one package needs:** what a term means, its constants, and the code
