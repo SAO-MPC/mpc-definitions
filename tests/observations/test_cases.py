@@ -28,4 +28,4 @@ def test_case(case):
 
     assert result.tracklets == case["tracklets"]
     assert result.singletons == case["singletons"]
-    assert split_into_nights([times[i] for i in t] for t in result.tracklets) == case["nights"]
+    assert split_into_nights([times[i] for i in p] for p in result.parts) == case["nights"]

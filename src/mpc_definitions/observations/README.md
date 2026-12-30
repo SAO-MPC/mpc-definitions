@@ -33,9 +33,10 @@ singletons.
 be new, or already at the MPC (for example in the Isolated Tracklet File, ITF), or both. A track is
 the submitter's own linkage. A linkage can use only a part of a track.
 
-**Night.** A group of tracklets that are close in time, from any stations. We count nights to say how
-well a track or a linkage is covered in time. A night is not another word for a tracklet: one night
-can have many tracklets. But a tracklet is always in one night only.
+**Night.** A group of tracklets and singletons that are close in time, from any stations. Nights say
+when the detections of a track or a linkage were made. A night is not another word for a tracklet:
+one night can have many tracklets, or only singletons. But each tracklet and each singleton is in
+exactly one night.
 
 ## Principles
 
@@ -56,7 +57,7 @@ station is a policy. It is not part of these definitions.
 |---|---|---|
 | `MAX_GAP_DAYS` | 0.6 | A longer gap starts a new tracklet. It also starts a new night |
 | `MAX_TRACKLET_SPAN_DAYS` | 0.5 | We divide a tracklet that is longer than this, if we can |
-| `MAX_NIGHT_SPAN_DAYS` | 1.0 | A tracklet that starts later than this after the start of a night starts a new night |
+| `MAX_NIGHT_SPAN_DAYS` | 1.0 | A tracklet or singleton later than this after the start of a night starts a new night |
 
 "Longer" and "later" mean strictly more than the value.
 
@@ -97,15 +98,24 @@ detections, the cuts of step 4 can move.
 
 ## How nights are counted
 
-1. Take all the tracklets, from all stations together. Leave out the singletons.
-2. Put them in the order of their first detections. The first tracklet starts the first night.
-3. A tracklet starts a new night if its first detection is:
-   - more than 0.6 days after the latest detection of all the tracklets before it, or
+1. Take all the tracklets and singletons, from all stations together. Here, we call each of them a
+   part.
+2. Put the parts in the order of their first detections. The first part starts the first night.
+3. A part starts a new night if its first detection is:
+   - more than 0.6 days after the latest detection of all the parts before it, or
    - more than 1 day after the start of the current night.
-4. If not, the tracklet is in the current night.
+4. If not, the part is in the current night.
 
-A new night starts only where a tracklet starts, so each tracklet is in exactly one night. The last
-tracklet of a night can end more than 1 day after the start of the night.
+A new night starts only where a part starts, so a tracklet is never divided between two nights. The
+last tracklet of a night can end more than 1 day after the start of the night.
+
+**More detections can give fewer nights.** For example, two tracklets that are 17 hours apart are in
+two nights. If another station has a singleton between them, there is no gap of more than 0.6 days,
+and all three are in one night.
+
+**A night says only when the detections were made.** It does not say if they are enough for some
+purpose. A package that needs, for example, 3 nights that each have a tracklet can use
+`split_into_nights` and count only those nights.
 
 Midnight has no special meaning. The second condition is for objects that are observed without a
 long gap for several days, by a space telescope or by many stations around the world.
@@ -117,15 +127,16 @@ Here, "3 detections" on the ground means 3 detections in less than one hour.
 | Track | Tracklets | Singletons | Nights |
 |---|---|---|---|
 | One station, one night, 3 detections | 1 | 0 | 1 |
-| One station, four nights in a row, 3 + 1 + 3 + 3 detections | 3 | 1 | 3 |
+| One station, four nights in a row, 3 + 1 + 3 + 3 detections | 3 | 1 | 4 |
+| One station, four nights in a row, 1 detection each | 0 | 4 | 4 |
 | Two stations, the same night, 2 detections each | 2 | 0 | 1 |
 | Discovery by one station, then another station on the next night, 3 detections each | 2 | 0 | 2 |
 | A space telescope for 3 days: 3 detections every 0.2 days | 8 | 0 | 3 |
 | Three stations around the world for 3 days: 2 detections every 8 hours | 10 | 0 | 3 |
 | One station, 4 exposures, each in 3 filters at the same time (`fltr`) | 3 | 0 | 1 |
-| One station, 1 exposure in 3 filters at the same time (`fltr`) | 0 | 3 | 0 |
+| One station, 1 exposure in 3 filters at the same time (`fltr`) | 0 | 3 | 1 |
 | One station, 2 detections, 0.55 days apart | 1 | 0 | 1 |
-| One station, 2 detections, 0.7 days apart | 0 | 2 | 0 |
+| One station, 2 detections, 0.7 days apart | 0 | 2 | 2 |
 
 A telescope that uses one filter after another (for example g, then r, then i) reports them in the
 ADES field `band`, not in `fltr`. These detections can be in the same tracklet.
@@ -145,18 +156,19 @@ stations = ["G96"] * 6
 track = split_into_tracklets(times, stations)
 print(track.tracklets)  # [[0, 1, 2], [3, 4]]
 print(track.singletons)  # [5]
-print(count_nights([times[i] for i in t] for t in track.tracklets))  # 2
+print(track.parts)  # [[0, 1, 2], [3, 4], [5]]
+print(count_nights([times[i] for i in part] for part in track.parts))  # 3
 ```
 
 The numbers are positions in the input, so you can keep your own data classes. If some detections
 have a `fltr`, give the values as the third argument. A time without a time zone is taken as UTC.
 
 `track.parts` has the tracklets and the singletons together, in the order of time. Use it to give
-each part a number.
+each part a number, and to count nights.
 
-`count_nights` takes the times of any tracklets. So it also works for a linkage, where the
-tracklets come from different submissions. `split_into_nights` has the same input. It says which
-tracklets are in each night.
+`count_nights` takes the times of any tracklets and singletons. So it also works for a linkage,
+where they come from different submissions. `split_into_nights` has the same input. It says which
+parts are in each night.
 
 ### Use with ADES data
 
@@ -190,7 +202,8 @@ has test cases with the correct answers. It includes all the examples above.
 
 ## What is not here
 
-- **Is a track worth an orbit fit, or worth keeping in the ITF?** See `association-validation`.
+- **Is a track worth an orbit fit, or worth keeping in the ITF?** This includes which nights are good
+  enough to count, and how much a singleton is worth. See `association-validation`.
 - **Do the detections really belong to one object?** This code looks only at times, stations and
   filters.
 - **How are tracklets named?** The format of a `trkID` belongs to the MPC's own systems.

@@ -48,10 +48,10 @@ def test_promises(seed):
     assert [part[0] for part in parts if len(part) == 1] == singletons
     assert [times[part[0]] for part in parts] == sorted(times[part[0]] for part in parts)
 
-    # Each tracklet is in exactly one night, and the nights are in the order of time.
-    in_time = [[times[i] for i in tracklet] for tracklet in tracklets]
+    # Each part is in exactly one night, and the nights are in the order of time.
+    in_time = [[times[i] for i in part] for part in parts]
     nights = split_into_nights(in_time)
-    assert sorted(k for night in nights for k in night) == list(range(len(tracklets)))
+    assert sorted(k for night in nights for k in night) == list(range(len(parts)))
     starts = [min(in_time[k][0] for k in night) for night in nights]
     for night, start in zip(nights, starts):
         assert all(in_time[k][0] - start <= timedelta(days=1) for k in night)
@@ -89,12 +89,14 @@ def test_night_limits():
 
 
 def test_nights_give_positions_in_the_input():
-    """Singletons are in no night, but they still have a position in the input."""
-    assert split_into_nights([days(2, 2.1), days(1), days(0, 0.1)]) == [[2], [0]]
+    """The input can be in any order. A night can have only a singleton."""
+    assert split_into_nights([days(2, 2.1), days(1), days(0, 0.1)]) == [[2], [1], [0]]
 
 
-def test_singletons_add_no_night():
-    assert count_nights([days(0, 0.01), days(1), days(2)]) == 1
+def test_a_singleton_can_join_two_nights():
+    first, single, last = days(0, 0.01), days(0.35), days(0.7, 0.71)
+    assert split_into_nights([first, last]) == [[0], [1]]
+    assert split_into_nights([first, single, last]) == [[0, 1, 2]]
 
 
 def test_nothing():
@@ -133,3 +135,8 @@ def test_bad_input(args, error):
 def test_nights_need_datetimes():
     with pytest.raises(TypeError):
         count_nights([["2028-01-23", "2028-01-24"]])
+
+
+def test_a_part_needs_a_detection():
+    with pytest.raises(ValueError):
+        count_nights([days(0, 0.01), []])
