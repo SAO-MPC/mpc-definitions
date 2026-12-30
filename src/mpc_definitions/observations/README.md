@@ -145,6 +145,31 @@ have a `fltr`, give the values as the third argument. A time without a time zone
 `count_nights` takes the times of any tracklets. So it also works for a linkage, where the
 tracklets come from different submissions.
 
+### Use with ADES data
+
+The code does not read files. It takes lists of values, with one value for each detection. If your
+data is in the [ADES](https://github.com/IAU-ADES/ADES-Master) format, use these fields:
+
+| Input | ADES field | Notes |
+|---|---|---|
+| `times` | `obsTime` | Convert it to a Python `datetime` |
+| `stations` | `stn` | Any text that is not empty. The code does not check that the station exists |
+| `fltrs` | `fltr` | Leave it out if there is no `fltr`. Do not use `band` |
+
+**Give the detections of one track at a time.** First group the records of the submission by
+`trkSub`, then call `split_into_tracklets` for each group. Do not group the records of different
+submissions together: the same `trkSub` in two submissions gives two tracks.
+
+The code does not use any other field, such as the position or the magnitude. It does not look for
+duplicates.
+
+> **TODO:** add a reader for ADES files (XML and PSV), and a small command that shows the tracklets,
+> singletons and nights of each track in a file. It will use the `iau-ades` package, and it will be
+> optional. We will add it when `iau-ades` has a release that can read ADES in memory
+> ([ADES-Master issue 103](https://github.com/IAU-ADES/ADES-Master/issues/103)).
+
+### Other languages
+
 For code in other languages,
 [`cases.json`](https://github.com/SAO-MPC/mpc-definitions/blob/main/tests/observations/cases.json)
 has test cases with the correct answers. It includes all the examples above.
