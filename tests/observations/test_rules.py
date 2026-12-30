@@ -1,76 +1,77 @@
-"""Check the promises of the README on random tracks, and check the input."""
+"""Check the promises of the README on random tracks, and check the objects."""
 
+import dataclasses
 import random
 from datetime import datetime, timedelta, timezone
 
 import pytest
 
 from mpc_definitions import observations
-from mpc_definitions.observations import count_nights, split_into_nights, split_into_tracklets
+from mpc_definitions.observations import (
+    Detection,
+    Part,
+    split_into_nights,
+    split_into_tracklets,
+)
 
 START = datetime(2028, 1, 23)
 
 
-def days(*offsets):
-    return [START + timedelta(days=d) for d in offsets]
+def detections(*days, station="G96"):
+    return [Detection(START + timedelta(days=d), station) for d in days]
+
+
+def part(*days, **kwargs):
+    return Part(detections(*days), **kwargs)
 
 
 def random_track(rng):
-    t, times, stations = 0.0, [], []
-    for _ in range(rng.randint(1, 60)):
+    t, track = 0.0, []
+    for i in range(rng.randint(1, 60)):
         t += rng.choice([0.0, 0.01, 0.01, 0.1, 0.3, 0.55, 0.6001, 1.0])
-        times.append(START + timedelta(days=t))
-        stations.append(rng.choice(["G96", "F51"]))
-    return times, stations
+        track.append(Detection(START + timedelta(days=t), rng.choice(["G96", "F51"]), id=i))
+    return track
 
 
 @pytest.mark.parametrize("seed", range(300))
 def test_promises(seed):
     rng = random.Random(seed)
-    times, stations = random_track(rng)
-    tracklets, singletons, parts = split_into_tracklets(times, stations)
+    given = random_track(rng)
+    track = split_into_tracklets(given, "abc01")
 
-    # Each detection is in one tracklet, or is a singleton.
-    assert sorted([i for t in tracklets for i in t] + singletons) == list(range(len(times)))
-    # One station. The bound of 1.2 days is in the README.
-    for tracklet in tracklets:
-        assert len(tracklet) >= 2
-        assert len({stations[i] for i in tracklet}) == 1
-        assert times[tracklet[-1]] - times[tracklet[0]] <= timedelta(days=1.2)
+    # Each detection is in one part.
+    assert sorted(d.id for p in track.parts for d in p.detections) == list(range(len(given)))
+    # The bound of 1.2 days is in the README.
+    for tracklet in track.tracklets:
+        assert len(tracklet.detections) >= 2
+        assert tracklet.end - tracklet.start <= timedelta(days=1.2)
     # A singleton is more than 0.6 days from the other detections of its station.
-    for i in singletons:
-        for j, time in enumerate(times):
-            if j != i and stations[j] == stations[i]:
-                assert abs(time - times[i]) > timedelta(days=0.6)
+    for singleton in track.singletons:
+        (single,) = singleton.detections
+        for other in given:
+            if other.id != single.id and other.station == single.station:
+                assert abs(other.time - single.time) > timedelta(days=0.6)
 
     # The parts are the tracklets and the singletons, in the order of time.
-    assert [part for part in parts if len(part) > 1] == tracklets
-    assert [part[0] for part in parts if len(part) == 1] == singletons
-    assert [times[part[0]] for part in parts] == sorted(times[part[0]] for part in parts)
+    assert len(track.parts) == len(track.tracklets) + len(track.singletons)
+    assert [p.start for p in track.parts] == sorted(p.start for p in track.parts)
+    assert track.id == "abc01"
+    assert {p.track_id for p in track.parts} == {"abc01"}
 
     # Each part is in exactly one night, and the nights are in the order of time.
-    in_time = [[times[i] for i in part] for part in parts]
-    nights = split_into_nights(in_time)
-    assert sorted(k for night in nights for k in night) == list(range(len(parts)))
-    starts = [min(in_time[k][0] for k in night) for night in nights]
-    for night, start in zip(nights, starts):
-        assert all(in_time[k][0] - start <= timedelta(days=1) for k in night)
+    nights = split_into_nights(track.parts)
+    in_nights = [p for night in nights for p in night.parts]
+    assert len(in_nights) == len(track.parts)
+    assert all(p in in_nights for p in track.parts)
+    for night in nights:
+        assert night.parts[-1].start - night.parts[0].start <= timedelta(days=1)
+    starts = [night.parts[0].start for night in nights]
     assert starts == sorted(starts)
 
-    # The order of the input does not matter.
-    order = list(range(len(times)))
-    rng.shuffle(order)
-    shuffled = split_into_tracklets([times[i] for i in order], [stations[i] for i in order])
-
-    def as_times(split, times, stations):
-        return sorted(
-            (stations[t[0]], [times[i] for i in t])
-            for t in split.tracklets + [[i] for i in split.singletons]
-        )
-
-    assert as_times(shuffled, [times[i] for i in order], [stations[i] for i in order]) == (
-        as_times(split_into_tracklets(times, stations), times, stations)
-    )
+    # The order of the input does not matter. (Without the id, equal detections are the same.)
+    given = [dataclasses.replace(d, id=None) for d in given]
+    shuffled = rng.sample(given, len(given))
+    assert split_into_tracklets(shuffled) == split_into_tracklets(given)
 
 
 def test_constants():
@@ -82,61 +83,83 @@ def test_constants():
 
 def test_night_limits():
     """Exactly 0.6 days, and exactly 1 day, do not start a new night."""
-    assert count_nights([days(0, 0.25), days(0.85, 0.9)]) == 1
-    assert count_nights([days(0, 0.25), days(0.86, 0.9)]) == 2
-    assert count_nights([days(0, 0.5), days(1.0, 1.1)]) == 1
-    assert count_nights([days(0, 0.5), days(1.01, 1.1)]) == 2
+    assert len(split_into_nights([part(0, 0.25), part(0.85, 0.9)])) == 1
+    assert len(split_into_nights([part(0, 0.25), part(0.86, 0.9)])) == 2
+    assert len(split_into_nights([part(0, 0.5), part(1.0, 1.1)])) == 1
+    assert len(split_into_nights([part(0, 0.5), part(1.01, 1.1)])) == 2
 
 
-def test_nights_give_positions_in_the_input():
-    """The input can be in any order. A night can have only a singleton."""
-    assert split_into_nights([days(2, 2.1), days(1), days(0, 0.1)]) == [[2], [1], [0]]
+def test_a_tracklet_from_an_earlier_night_can_cover_the_gap():
+    """The gap is measured from the latest detection of all the parts before."""
+    nights = split_into_nights([part(0), part(0.5, 1.7), part(1.1), part(1.8)])
+    assert [len(night.parts) for night in nights] == [2, 2]
+
+
+def test_nights_of_parts_in_any_order():
+    """A night can have only a singleton."""
+    late, single, early = part(2, 2.1), part(1), part(0, 0.1)
+    nights = split_into_nights([late, single, early])
+    assert [night.parts for night in nights] == [(early,), (single,), (late,)]
+    assert [len(night.tracklets) for night in nights] == [1, 0, 1]
+    assert [len(night.singletons) for night in nights] == [0, 1, 0]
 
 
 def test_a_singleton_can_join_two_nights():
-    first, single, last = days(0, 0.01), days(0.35), days(0.7, 0.71)
-    assert split_into_nights([first, last]) == [[0], [1]]
-    assert split_into_nights([first, single, last]) == [[0, 1, 2]]
+    first, single, last = part(0, 0.01), part(0.35), part(0.7, 0.71)
+    assert len(split_into_nights([first, last])) == 2
+    assert len(split_into_nights([first, single, last])) == 1
+
+
+def test_linkage():
+    """The parts of two tracks can be in one night, and they keep the names of their tracks."""
+    a = split_into_tracklets(detections(0, 0.01), "a")
+    b = split_into_tracklets(detections(0.1, 0.11, station="F51"), "b")
+    (night,) = split_into_nights(a.parts + b.parts)
+    assert [p.track_id for p in night.tracklets] == ["a", "b"]
 
 
 def test_nothing():
-    assert split_into_tracklets([], []) == ([], [], [])
-    assert count_nights([]) == 0
+    assert split_into_tracklets([]).parts == ()
+    assert split_into_nights([]) == []
 
 
 def test_time_zones():
-    """Times with and without a time zone can be mixed. Without one means UTC."""
+    """Times are kept in UTC, without a time zone. Without a time zone means UTC."""
     west = timezone(timedelta(hours=-10))
-    times = [START, (START + timedelta(hours=1)).replace(tzinfo=timezone.utc).astimezone(west)]
-    assert split_into_tracklets(times, ["T14", "T14"]).tracklets == [[0, 1]]
-    assert count_nights([times]) == 1
+    later = START + timedelta(hours=1)
+    aware = Detection(later.replace(tzinfo=timezone.utc).astimezone(west), "T14")
+    assert aware.time == later
+    assert Part([aware, Detection(START, "T14")]).start == START
 
 
 def test_no_fltr_is_one_value():
     """None and "" both mean that there is no fltr."""
-    assert split_into_tracklets(days(0, 0.01), ["F65", "F65"], [None, ""]).tracklets == [[0, 1]]
+    pair = [Detection(START, "F65", None), Detection(START + timedelta(hours=1), "F65", "")]
+    assert len(split_into_tracklets(pair).tracklets) == 1
+
+
+def test_a_part_has_the_values_of_its_detections():
+    tracklet = Part([Detection(START + timedelta(hours=h), "F65", "g") for h in (1, 0)])
+    assert (tracklet.station, tracklet.fltr, tracklet.is_tracklet) == ("F65", "g", True)
+    assert (tracklet.start, tracklet.end) == (START, START + timedelta(hours=1))
+
+
+def test_objects_cannot_be_changed():
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        Detection(START, "G96").station = "F51"
 
 
 @pytest.mark.parametrize(
-    "args, error",
+    "make, error",
     [
-        ((["2028-01-23"], ["G96"]), TypeError),
-        ((days(0, 1), ["G96"]), ValueError),
-        ((days(0), ["G96"], []), ValueError),
-        ((days(0), [""]), ValueError),
-        ((days(0), [None]), ValueError),
+        (lambda: Detection("2028-01-23", "G96"), TypeError),
+        (lambda: Detection(START, ""), ValueError),
+        (lambda: Detection(START, None), ValueError),
+        (lambda: Part([]), ValueError),
+        (lambda: Part([Detection(START, "G96"), Detection(START, "F51")]), ValueError),
+        (lambda: Part([Detection(START, "F65", "g"), Detection(START, "F65", "r")]), ValueError),
     ],
 )
-def test_bad_input(args, error):
+def test_bad_input(make, error):
     with pytest.raises(error):
-        split_into_tracklets(*args)
-
-
-def test_nights_need_datetimes():
-    with pytest.raises(TypeError):
-        count_nights([["2028-01-23", "2028-01-24"]])
-
-
-def test_a_part_needs_a_detection():
-    with pytest.raises(ValueError):
-        count_nights([days(0, 0.01), []])
+        make()

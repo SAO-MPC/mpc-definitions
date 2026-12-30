@@ -1,9 +1,9 @@
 """Divide a track into tracklets and singletons."""
 
 from datetime import datetime, timedelta
-from typing import Dict, List, NamedTuple, Optional, Sequence, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-from mpc_definitions._times import to_utc
+from mpc_definitions.observations.objects import Detection, Part, Track
 
 MAX_GAP_DAYS = 0.6
 """A gap longer than this starts a new tracklet. It also starts a new night. The value comes from
@@ -15,94 +15,52 @@ MAX_TRACKLET_SPAN_DAYS = 0.5
 _MAX_GAP = timedelta(days=MAX_GAP_DAYS)
 _MAX_SPAN = timedelta(days=MAX_TRACKLET_SPAN_DAYS)
 
-# A detection inside this module: its time, and its position in the input.
-_Timed = Tuple[datetime, int]
 
-
-class SplitTrack(NamedTuple):
-    """A track, divided into tracklets and singletons.
-
-    The numbers are positions in the input: 0 is the first detection.
-    """
-
-    tracklets: List[List[int]]
-    """The detections of each tracklet, in the order of time. The tracklets are in the order of
-    their first detection. If two start at the same time, they are in the order of their
-    stations, and then of their `fltr`."""
-
-    singletons: List[int]
-    """The detections that are not in any tracklet, in the same order."""
-
-    parts: List[List[int]]
-    """The tracklets and the singletons together, in the same order. A singleton is a list with
-    one detection. Use this to give each part a number."""
-
-
-def split_into_tracklets(
-    times: Sequence[datetime],
-    stations: Sequence[str],
-    fltrs: Optional[Sequence[Optional[str]]] = None,
-) -> SplitTrack:
+def split_into_tracklets(detections: Iterable[Detection], track_id: Any = None) -> Track:
     """Divide the detections of one track into tracklets and singletons.
 
-    The README gives the rules. The three inputs have one value for each detection, in the same
-    order. The detections do not have to be in the order of time.
+    The README gives the rules.
 
     Args:
-        times: The time of each detection. A time without a time zone is taken as UTC.
-        stations: The station of each detection: its MPC code, or any other text that names one
-            observing place (see "Station" in the README).
-        fltrs: The ADES field `fltr` of each detection. Use None or "" for a detection that has
-            no `fltr`. Leave this argument out if no detection has one.
+        detections: All the detections of one track, in any order.
+        track_id: Any name for the track. If you will put parts of different tracks together, give
+            each track its own name. A `trkSub` is not enough: two submissions can use the same.
 
-    Raises:
-        TypeError: a time is not a datetime.
-        ValueError: the inputs do not have the same length, or a station is empty.
+    Returns:
+        The track. Its parts are in the order of their first detections. If two parts start at the
+        same time, they are in the order of their stations, and then of their `fltr`.
     """
-    if fltrs is None:
-        fltrs = [None] * len(times)
-    if not len(times) == len(stations) == len(fltrs):
-        raise ValueError(
-            "times, stations and fltrs must have the same length, "
-            f"not {len(times)}, {len(stations)} and {len(fltrs)}"
-        )
-    groups: Dict[Tuple[str, str], List[_Timed]] = {}
-    for i, (time, station, fltr) in enumerate(zip(times, stations, fltrs)):
-        if not station:
-            raise ValueError(f"detection {i} has no station")
-        groups.setdefault((station, fltr or ""), []).append((to_utc(time), i))
+    groups: Dict[Tuple[str, str], List[Detection]] = {}
+    for detection in detections:
+        key = (detection.station, detection.fltr or "")
+        groups.setdefault(key, []).append(detection)
 
-    parts: List[List[_Timed]] = []
+    parts: List[List[Detection]] = []
     # Sorted by station and fltr, so that the result does not depend on the order of the input.
-    for _, group in sorted(groups.items()):
-        for part in _divide_at_gaps(sorted(group)):
+    for key in sorted(groups):
+        for part in _divide_at_gaps(sorted(groups[key], key=lambda detection: detection.time)):
             parts.extend(_divide_long_part(part))
-    parts.sort(key=lambda part: part[0][0])
-    positions = [[i for _, i in part] for part in parts]
-    return SplitTrack(
-        tracklets=[part for part in positions if len(part) > 1],
-        singletons=[part[0] for part in positions if len(part) == 1],
-        parts=positions,
-    )
+    parts.sort(key=lambda part: part[0].time)
+    return Track(tuple(Part(tuple(part), track_id) for part in parts), track_id)
 
 
-def _divide_at_gaps(group: List[_Timed]) -> List[List[_Timed]]:
+def _divide_at_gaps(group: List[Detection]) -> List[List[Detection]]:
     """Start a new part after each gap longer than `MAX_GAP_DAYS`."""
     parts = [[group[0]]]
     for before, after in zip(group, group[1:]):
-        if after[0] - before[0] > _MAX_GAP:
+        if after.time - before.time > _MAX_GAP:
             parts.append([])
         parts[-1].append(after)
     return parts
 
 
-def _divide_long_part(part: List[_Timed]) -> List[List[_Timed]]:
+def _divide_long_part(part: List[Detection]) -> List[List[Detection]]:
     """Cut the part in two, again and again, until each piece is short or cannot be cut."""
     done = []
     to_do = [part]
     while to_do:
         piece = to_do.pop()
-        cut = _find_cut([time for time, _ in piece])
+        cut = _find_cut([detection.time for detection in piece])
         if cut is None:
             done.append(piece)
         else:

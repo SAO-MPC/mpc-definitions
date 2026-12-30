@@ -12,12 +12,12 @@ Each folder is one topic. Its README has the definitions, the rules and examples
 
 | Folder | What it defines |
 |---|---|
-| [`observations`](https://github.com/SAO-MPC/mpc-definitions/tree/main/src/mpc_definitions/observations) | Tracklet, singleton, track, linkage and night: how to divide a track into tracklets, and how to count nights |
+| [`observations`](https://github.com/SAO-MPC/mpc-definitions/tree/main/src/mpc_definitions/observations) | Tracklet, singleton, track, linkage and night: how to divide a track into tracklets, and how to group these into nights |
 
 Import from the folder of the topic:
 
 ```python
-from mpc_definitions.observations import count_nights, split_into_tracklets
+from mpc_definitions.observations import Detection, split_into_nights, split_into_tracklets
 ```
 
 The [demo notebook](https://github.com/SAO-MPC/mpc-definitions/blob/main/demo/observations.ipynb)

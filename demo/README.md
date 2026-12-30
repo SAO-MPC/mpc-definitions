@@ -1,7 +1,7 @@
 # Demo
 
 [`observations.ipynb`](observations.ipynb) shows how to use `mpc_definitions.observations`: how to
-divide a track into tracklets and singletons, and how to count nights. All its detections are made
+divide a track into tracklets and singletons, and how to group these into nights. All its detections are made
 up.
 
 You can read the notebook on GitHub, with its results. To run it yourself, clone this repository.

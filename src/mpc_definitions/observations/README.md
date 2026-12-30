@@ -5,8 +5,9 @@ applies these definitions.
 
 | Module | What it has |
 |---|---|
+| `objects` | `Detection`, `Part`, `Track`, `Night` |
 | `tracklets` | `split_into_tracklets`, `MAX_GAP_DAYS`, `MAX_TRACKLET_SPAN_DAYS` |
-| `nights` | `split_into_nights`, `count_nights`, `MAX_NIGHT_SPAN_DAYS` |
+| `nights` | `split_into_nights`, `MAX_NIGHT_SPAN_DAYS` |
 
 You can import all of these names from `mpc_definitions.observations`.
 
@@ -96,10 +97,10 @@ A part with one detection is a singleton. Each other part is a tracklet.
 **Be careful with new versions of the same data.** If a track is submitted again with more or fewer
 detections, the cuts of step 4 can move.
 
-## How nights are counted
+## How parts are grouped into nights
 
-1. Take all the tracklets and singletons, from all stations together. Here, we call each of them a
-   part.
+1. Take all the tracklets and singletons, from all stations together. In the code, each of them is a
+   `Part`.
 2. Put the parts in the order of their first detections. The first part starts the first night.
 3. A part starts a new night if its first detection is:
    - more than 0.6 days after the latest detection of all the parts before it, or
@@ -146,40 +147,63 @@ ADES field `band`, not in `fltr`. These detections can be in the same tracklet.
 ```python
 from datetime import datetime
 
-from mpc_definitions.observations import count_nights, split_into_tracklets
+from mpc_definitions.observations import Detection, split_into_nights, split_into_tracklets
 
-times = [datetime(2028, 1, 23, 7, m) for m in (0, 20, 40)]  # UTC
-times += [datetime(2028, 1, 24, 7, m) for m in (0, 20)]
-times += [datetime(2028, 1, 25, 7, 0)]
-stations = ["G96"] * 6
+detections = [
+    Detection(datetime(2028, 1, 23, 7, 0), "G96", id="a"),  # UTC
+    Detection(datetime(2028, 1, 23, 7, 20), "G96", id="b"),
+    Detection(datetime(2028, 1, 23, 9, 0), "F51", id="c"),
+    Detection(datetime(2028, 1, 23, 9, 20), "F51", id="d"),
+    Detection(datetime(2028, 1, 24, 7, 0), "G96", id="e"),
+]
 
-track = split_into_tracklets(times, stations)
-print(track.tracklets)  # [[0, 1, 2], [3, 4]]
-print(track.singletons)  # [5]
-print(track.parts)  # [[0, 1, 2], [3, 4], [5]]
-print(count_nights([times[i] for i in part] for part in track.parts))  # 3
+track = split_into_tracklets(detections, track_id="abc01")
+print(len(track.tracklets), len(track.singletons))  # 2 1
+
+for number, night in enumerate(split_into_nights(track.parts), start=1):
+    for part in night.parts:
+        print(number, part.station, part.is_tracklet, [d.id for d in part.detections])
+# 1 G96 True ['a', 'b']
+# 1 F51 True ['c', 'd']
+# 2 G96 False ['e']
 ```
 
-The numbers are positions in the input, so you can keep your own data classes. If some detections
-have a `fltr`, give the values as the third argument. A time without a time zone is taken as UTC.
+There are four objects. They only hold data, and you cannot change them after you make them:
 
-`track.parts` has the tracklets and the singletons together, in the order of time. Use it to give
-each part a number, and to count nights.
+| Object | What it has |
+|---|---|
+| `Detection` | `time`, `station`, `fltr`, `id` |
+| `Part`: a tracklet or a singleton | `detections`, `track_id`, `is_tracklet`, `station`, `fltr`, `start`, `end` |
+| `Track` | `id`, `parts`, `tracklets`, `singletons` |
+| `Night` | `parts`, `tracklets`, `singletons` |
 
-`count_nights` takes the times of any tracklets and singletons. So it also works for a linkage,
-where they come from different submissions. `split_into_nights` has the same input. It says which
-parts are in each night.
+- **`Detection.id`** can be anything that helps you to find the detection again, for example its
+  `obsID`, or your own object. You can leave it out.
+- **`track_id`** can be any name for the track. Each part keeps it, so you can still see which track
+  a part comes from. Give each track its own name. A `trkSub` is not enough, because two submissions
+  can use the same one.
+- **`parts`** has the tracklets and the singletons together, in the order of time.
+- **Times** are kept in UTC, without a time zone. A time without a time zone is taken as UTC.
+
+**For a linkage,** divide each track separately, and then put the parts together:
+`split_into_nights(track_a.parts + track_b.parts)`.
+
+**To count nights,** first decide which nights you need. `len(nights)` is all of them.
+`sum(1 for night in nights if night.tracklets)` is only the nights that have a tracklet.
+
+**For a tracklet that exists already,** make the part yourself: `Part(detections, track_id)`. Its
+detections must have the same station and the same `fltr`.
 
 ### Use with ADES data
 
-The code does not read files. It takes lists of values, with one value for each detection. If your
-data is in the [ADES](https://github.com/IAU-ADES/ADES-Master) format, use these fields:
+The code does not read files. If your data is in the
+[ADES](https://github.com/IAU-ADES/ADES-Master) format, use these fields to make each `Detection`:
 
-| Input | ADES field | Notes |
+| `Detection` | ADES field | Notes |
 |---|---|---|
-| `times` | `obsTime` | Convert it to a Python `datetime` |
-| `stations` | `stn` | For radar, use `trx` and `rcv` together, for example `253/257`. The code does not check that the station exists |
-| `fltrs` | `fltr` | Leave it out if there is no `fltr`. Do not use `band` |
+| `time` | `obsTime` | Convert it to a Python `datetime` |
+| `station` | `stn` | For radar, use `trx` and `rcv` together, for example `253/257`. The code does not check that the station exists |
+| `fltr` | `fltr` | Leave it out if there is no `fltr`. Do not use `band` |
 
 **Give the detections of one track at a time.** First group the records of the submission by their
 designation, or by `trkSub` if they have no designation. Then call `split_into_tracklets` for each
@@ -199,6 +223,8 @@ duplicates.
 For code in other languages,
 [`cases.json`](https://github.com/SAO-MPC/mpc-definitions/blob/main/tests/observations/cases.json)
 has test cases with the correct answers. It includes all the examples above.
+The answers use positions, and 0 is the first: positions of detections for `tracklets` and
+`singletons`, and positions of parts for `nights`.
 
 ## What is not here
 
