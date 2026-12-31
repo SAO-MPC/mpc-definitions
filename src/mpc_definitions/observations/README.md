@@ -96,19 +96,19 @@ the code uses the same one.
 
 1. **Separate** the detections by station, and by `fltr`. No value of `fltr` counts as one value.
 2. **Sort** each group by time.
-3. **Divide at the gaps.** A gap of more than 0.6 days starts a new part. This value comes from
+3. **Divide at the gaps.** A gap of more than 0.6 days starts a new group. This value comes from
    ground-based observing (see [The constants](#the-constants)), but we use it for all stations.
-4. **Divide the long parts.** If a part is longer than 0.5 days, cut it in two:
+4. **Divide the long groups.** If a group is longer than 0.5 days, cut it in two:
    - Keep at least 2 detections on each side of the cut.
    - Never cut between two detections that have the same time.
-   - Cut at the largest gap that has its middle in the central half of the part (from 25% to 75% of
-     its length in time). If there is no possible cut there, use the largest gap where a cut is
+   - Cut at the largest gap that has its middle in the central half of the group (from 25% to 75%
+     of its length in time). If there is no possible cut there, use the largest gap where a cut is
      possible.
    - If two gaps are equally large, use the one nearer to the middle. If they are also equally near,
      use the earlier one.
-5. **Repeat** step 4 for each new part, until it is 0.5 days or shorter, or no cut is possible.
+5. **Repeat** step 4 for each new group, until it is 0.5 days or shorter, or no cut is possible.
 
-A part with one detection is a singleton. Each other part is a tracklet.
+A group with one detection is a singleton. Each other group is a tracklet.
 
 **What this gives:**
 
@@ -121,18 +121,17 @@ A part with one detection is a singleton. Each other part is a tracklet.
 **Be careful with new versions of the same data.** If a track is submitted again with more or fewer
 detections, the cuts of step 4 can move.
 
-## How parts are grouped into nights
+## How tracklets and singletons are grouped into nights
 
-1. Take all the tracklets and singletons, from all stations together. In the code, each of them is a
-   `Part`.
-2. Put the parts in the order of their first detections. The first part starts the first night.
-3. A part starts a new night if its first detection is:
-   - more than 0.6 days after the latest detection of all the parts before it, or
+1. Take all the tracklets and singletons, from all stations together.
+2. Put them in the order of their first detections. The first one starts the first night.
+3. A tracklet or singleton starts a new night if its first detection is:
+   - more than 0.6 days after the latest detection of all the tracklets and singletons before it, or
    - more than 1 day after the start of the current night.
-4. If not, the part is in the current night.
+4. If not, it is in the current night.
 
-A new night starts only where a part starts, so a tracklet is never divided between two nights. The
-last tracklet of a night can end more than 1 day after the start of the night.
+A tracklet is never divided between two nights. The last tracklet of a night can end more than 1 day
+after the start of the night.
 
 **More detections can give fewer nights.** For example, two tracklets that are 17 hours apart are in
 two nights. If another station has a singleton between them, there is no gap of more than 0.6 days,
@@ -192,7 +191,8 @@ for number, night in enumerate(split_into_nights(track.parts), start=1):
 # 2 G96 False ['e']
 ```
 
-There are four objects. They only hold data, and you cannot change them after you make them:
+There are four objects. They only hold data, and you cannot change them after you make them. `Part`
+is only a name in the code, for "a tracklet or a singleton". It is not an MPC term.
 
 | Object | What it has |
 |---|---|
@@ -203,19 +203,19 @@ There are four objects. They only hold data, and you cannot change them after yo
 
 - **`Detection.id`** can be anything that helps you to find the detection again, for example its
   `obsID`, or your own object. You can leave it out.
-- **`track_id`** can be any name for the track. Each part keeps it, so you can still see which track
-  a part comes from. Give each track its own name. A `trkSub` is not enough, because two submissions
+- **`track_id`** can be any name for the track. Each tracklet and singleton keeps it, so you
+  can still see which track it comes from. Give each track its own name. A `trkSub` is not enough, because two submissions
   can use the same one.
 - **`parts`** has the tracklets and the singletons together, in the order of time.
 - **Times** are kept in UTC, without a time zone. A time without a time zone is taken as UTC.
 
-**For a linkage,** divide each track separately, and then put the parts together:
+**For a linkage,** divide each track separately, and then put their `parts` together:
 `split_into_nights(track_a.parts + track_b.parts)`.
 
 **To count nights,** first decide which nights you need. `len(nights)` is all of them.
 `sum(1 for night in nights if night.tracklets)` is only the nights that have a tracklet.
 
-**For a tracklet that exists already,** make the part yourself: `Part(detections, track_id)`. Its
+**For a tracklet that exists already,** make a `Part` yourself: `Part(detections, track_id)`. Its
 detections must have the same station and the same `fltr`.
 
 ### Use with ADES data
@@ -248,7 +248,8 @@ For code in other languages,
 [`cases.json`](https://github.com/SAO-MPC/mpc-definitions/blob/main/tests/observations/cases.json)
 has test cases with the correct answers. It includes all the examples above.
 The answers use positions, and 0 is the first: positions of detections for `tracklets` and
-`singletons`, and positions of parts for `nights`.
+`singletons`, and positions in the list of all tracklets and
+singletons, in the order of time, for `nights`.
 
 ## What is not here
 
