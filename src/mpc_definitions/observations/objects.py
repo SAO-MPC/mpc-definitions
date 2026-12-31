@@ -111,4 +111,7 @@ class Track(_Parts):
 
 @dataclass(frozen=True)
 class Night(_Parts):
-    """Tracklets and singletons that are close in time. They can be from more than one track."""
+    """Tracklets and singletons that are close in time.
+
+    In a linkage, they can be from more than one track.
+    """
