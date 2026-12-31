@@ -67,10 +67,9 @@ exactly one night.
 3. **A track can be accepted in part.** Some of its tracklets can be accepted, and others rejected.
 4. **The rules are the same for all stations,** on the ground and in space.
 
-The reason for 2 and 3 is trust. Submitters are usually right that the detections of a tracklet are
-one object, because the time between them is short. Links from one night to the next are more often
-wrong. Some modern surveys make very good links over many nights, but how much the MPC trusts a
-station is a policy. It is not part of these definitions.
+The reason for 2 and 3 is how reliable the links are. Submitters are usually right that the
+detections of a tracklet are one object, because the time between them is short. Links from one night
+to the next are more often wrong.
 
 ## The constants
 
