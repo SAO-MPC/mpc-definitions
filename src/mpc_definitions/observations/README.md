@@ -26,8 +26,8 @@ in its internal processing pipeline and in its public code, such as `association
 choices are possible: some of the values, such as `MAX_GAP_DAYS = 0.6`, are partly arbitrary, and
 follow what the MPC has used in the past.
 
-**We welcome feedback and suggestions,** for example if a definition does not fit the way that you
-observe. Please open an [issue](https://github.com/SAO-MPC/mpc-definitions/issues).
+**We welcome feedback and suggestions.** Please open an
+[issue](https://github.com/SAO-MPC/mpc-definitions/issues).
 
 ## Definitions
 
