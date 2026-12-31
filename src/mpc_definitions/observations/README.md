@@ -257,6 +257,5 @@ and positions in the list of all tracklets and singletons, in the order of time,
 - **Do the detections really belong to one object?** This code looks only at times, stations and
   filters.
 - **How are tracklets named?** The format of a `trkID` belongs to the MPC's own systems.
-- **Which stations does the MPC trust to link detections over many nights?** This is a policy.
 - **Is a detection a duplicate of another one?** See
   [Near-Duplicate Filtering](https://docs.minorplanetcenter.net/mpc-ops-docs/observations/near-duplicates/).
