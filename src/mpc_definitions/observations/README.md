@@ -62,7 +62,8 @@ exactly one night.
 
 1. **One `trkSub` in one submission means one object.** This is what the field is for. The same
    `trkSub` in two submissions gives two tracks. A linkage can join them later.
-2. **A tracklet is accepted, replaced or deleted as a whole.** We do not use only a part of it.
+2. **Where at all possible, a tracklet is accepted, replaced or deleted as a whole.** The MPC does not
+   use only a part of it.
 3. **A track can be accepted in part.** Some of its tracklets can be accepted, and others rejected.
 4. **The rules are the same for all stations,** on the ground and in space.
 
