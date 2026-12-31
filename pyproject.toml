@@ -1,0 +1,33 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "mpc-definitions"
+version = "0.1.0.dev0"
+description = "What the Minor Planet Center means by tracklet, track, linkage and night"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Minor Planet Center", email = "mpc@cfa.harvard.edu" }]
+dependencies = []  # only the standard library
+
+[project.urls]
+Homepage = "https://github.com/SAO-MPC/mpc-definitions"
+Issues = "https://github.com/SAO-MPC/mpc-definitions/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/mpc_definitions"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 99
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "SIM", "W"]
+
+[tool.mypy]
+strict = true
+files = ["src"]
