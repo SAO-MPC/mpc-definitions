@@ -33,9 +33,10 @@ follow what the MPC has used in the past.
 
 **Detection.** One measured position of an object, at one time, from one station.
 
-**Station.** One observing place. Its name is usually its MPC code. If there is no code for one
-place, use any text that names it. For example, radar has a transmitter and a receiver, so use both
-codes together.
+**Station.** One observatory. The MPC assigns a 3-character code to each observatory, in the range
+000 to Z99, also known as its "MPC code" or "IAU code". The code is a unique identifier. A radar
+detection has two codes, one for the transmitter and one for the receiver. Here, the two together
+count as one station, for example `253/257`.
 
 **Tracklet.** Two or more detections, from one station over a short time, that are reported as one
 object. A tracklet normally lasts no more than 0.5 days. Detections made at the same time in

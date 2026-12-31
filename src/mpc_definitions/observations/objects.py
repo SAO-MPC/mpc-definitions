@@ -19,7 +19,7 @@ class Detection:
     time zone."""
 
     station: str
-    """The MPC code, or any other text that names one observing place (see the README)."""
+    """The MPC code of the observatory. For radar, use both codes together (see the README)."""
 
     fltr: Optional[str] = None
     """The ADES field `fltr`. None and "" both mean that there is no `fltr`."""
