@@ -11,6 +11,22 @@ applies these definitions.
 
 You can import all of these names from `mpc_definitions.observations`.
 
+## Background
+
+The words *tracklet* and *night* come from ground-based observing. One telescope observes an object
+a few times in one night, and perhaps again on another night. For this pattern, approximate meanings
+were good enough, and the two words were often used as if they meant the same thing. They do not fit
+so well when an object is observed almost without a break, by telescopes in space or by many stations
+around the world.
+
+The MPC has also changed how it assigns a `trkID` over time, and so, in practice, what it treats as
+one tracklet. Older data in the MPC's archive may not follow the definitions below.
+
+This package gives one working definition of each term. The MPC intends to use the same definitions
+in its internal processing pipeline and in its public code, such as `association-validation`. Other
+choices are possible: some of the values, such as `MAX_GAP_DAYS = 0.6`, are partly arbitrary, and
+follow what the MPC has used in the past.
+
 ## Definitions
 
 **Detection.** One measured position of an object, at one time, from one station.
@@ -67,6 +83,10 @@ hours, which is longer than the night at most observatories. So if one station h
 that are more than 0.6 days apart, they are almost always from different nights. A space telescope
 has no day and night, and it can observe an object for many days without a long gap. The gap rule
 alone does not divide such a track. This is why we also need the two limits on the span.
+
+**The exact values are partly arbitrary.** For example, 0.6 days is the value that the MPC has used
+in the past, but a slightly different value would also be reasonable. What matters most is that all
+the code uses the same one.
 
 ## How a track is divided into tracklets
 
