@@ -62,8 +62,8 @@ exactly one night.
 
 1. **One `trkSub` in one submission means one object.** This is what the field is for. The same
    `trkSub` in two submissions gives two tracks. A linkage can join them later.
-2. **Where at all possible, a tracklet is accepted, replaced or deleted as a whole.** The MPC does not
-   use only a part of it.
+2. **Where at all possible, a tracklet is accepted, replaced or deleted as a whole.** The MPC tries
+   not to use only a part of it.
 3. **A track can be accepted in part.** Some of its tracklets can be accepted, and others rejected.
 4. **The rules are the same for all stations,** on the ground and in space.
 
@@ -246,10 +246,9 @@ duplicates.
 
 For code in other languages,
 [`cases.json`](https://github.com/SAO-MPC/mpc-definitions/blob/main/tests/observations/cases.json)
-has test cases with the correct answers. It includes all the examples above.
-The answers use positions, and 0 is the first: positions of detections for `tracklets` and
-`singletons`, and positions in the list of all tracklets and
-singletons, in the order of time, for `nights`.
+has test cases with the correct answers. It includes all the examples above. The
+answers use positions, and 0 is the first: positions of detections for `tracklets` and `singletons`,
+and positions in the list of all tracklets and singletons, in the order of time, for `nights`.
 
 ## What is not here
 
