@@ -166,6 +166,9 @@ ADES field `band`, not in `fltr`. These detections can be in the same tracklet.
 
 ## How to use it
 
+The [demo notebook](../../../demo/observations.ipynb) has more examples, with plots. Here is a short
+one:
+
 ```python
 from datetime import datetime
 
