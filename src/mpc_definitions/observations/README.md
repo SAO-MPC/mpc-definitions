@@ -13,10 +13,9 @@ You can import all of these names from `mpc_definitions.observations`.
 
 ## Background
 
-The words *tracklet* and *night* come from ground-based observing. One telescope observes an object
-a few times in one night, and perhaps again on another night. For this pattern, approximate meanings
-were good enough, and the two words were often used as if they meant the same thing. They do not fit
-so well when an object is observed almost without a break, by telescopes in space or by many stations
+The words *tracklet* and *night* come from ground-based observing patterns, where one telescope
+observes an object a few times in one night, and perhaps again on another night. They do not fit so
+well when an object is observed almost without a break, by telescopes in space or by many stations
 around the world.
 
 The MPC has also changed how it assigns a `trkID` over time, and so, in practice, what it treats as
