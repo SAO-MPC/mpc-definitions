@@ -45,6 +45,18 @@ these definitions. Only MPC staff can approve and merge a change. To run the tes
 uv run --with pytest pytest
 ```
 
+## How to make a release
+
+For MPC staff:
+
+1. Change `version` in `pyproject.toml`, in a pull request. Merge it.
+2. Test it: on GitHub, open Actions, then `release`, and choose "Run workflow" on `main`. This
+   uploads a test version to [TestPyPI](https://test.pypi.org/project/mpc-definitions/).
+3. Publish a GitHub release from `main`. Its tag is `v` and the version, for example `v0.1.0`.
+4. A second member of staff approves the upload to [PyPI](https://pypi.org/project/mpc-definitions/).
+
+A version number on PyPI can never be used again, also if the release is deleted.
+
 ## License
 
 [MIT](LICENSE)
